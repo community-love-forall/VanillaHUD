@@ -548,7 +548,13 @@ public abstract class GuiEditorMixin {
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;hasExperience()Z"))
     private boolean vanillahud$forceXpBar(boolean original) {
-        return Huds.INSTANCE.getExperienceBar().getPreviewing() || original;
+        return vanillahud$experience() || original;
+    }
+
+    // renderXpBar draws the level too
+    @Unique
+    private static boolean vanillahud$experience() {
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() || Huds.INSTANCE.getExperienceLevel().getPreviewing();
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
@@ -602,7 +608,7 @@ public abstract class GuiEditorMixin {
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;isRidingRideableMob()Z"))
     private boolean vanillahud$forceNoJumpBar(boolean original) {
-        return !Huds.INSTANCE.getExperienceBar().getPreviewing() && original;
+        return !vanillahud$experience() && original;
     }
 
     @ModifyExpressionValue(method = "renderXpBar", at = @At(value = "FIELD",

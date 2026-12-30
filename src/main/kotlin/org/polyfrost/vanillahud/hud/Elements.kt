@@ -779,12 +779,6 @@ open class HeldItemTooltipHud : BackdropHud("vanillahud-itemtooltip.json", "Held
     }
 }
 
-// a team can have a sidebar of its own, picked by its color
-//? if > 1.8.9 {
-private val TEAM_SLOTS = DisplaySlot.entries.filter { it.serializedName.startsWith("sidebar.team.") }
-//?} else
-//private val TEAM_SLOTS = 3..18
-
 class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Category.INFO) {
     override val drawsUnderChat: Boolean get() = true
 
@@ -997,8 +991,14 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         if (previewing) return true
         val scoreboard = mc.level?.scoreboard ?: return true
         val player = mc.player ?: return true
-        return scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) != null ||
-            scoreboard.getPlayersTeam(player.scoreboardName) != null && TEAM_SLOTS.any { scoreboard.getDisplayObjective(it) != null }
+        if (scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) != null) return true
+        // a team can have a sidebar of its own, picked by its color
+        val color = scoreboard.getPlayersTeam(player.scoreboardName)?.color
+        //? if >=26.2 {
+        val slot = color?.orElse(null)?.displaySlot()
+        //?} else
+        //val slot = color?.let(DisplaySlot::teamColorToSlot)
+        return slot != null && scoreboard.getDisplayObjective(slot) != null
     }
 
     override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) != null
@@ -1011,8 +1011,10 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         if (previewing) return true
         val scoreboard = mc.level?.scoreboard ?: return true
         val player = mc.player ?: return true
-        return scoreboard.getDisplayObjective(SIDEBAR_SLOT) != null ||
-            scoreboard.getTeamOfMember(player.name) != null && TEAM_SLOTS.any { scoreboard.getDisplayObjective(it) != null }
+        if (scoreboard.getDisplayObjective(SIDEBAR_SLOT) != null) return true
+        // a team can have a sidebar of its own, picked by its color
+        val color = scoreboard.getTeamOfMember(player.name)?.color?.id ?: -1
+        return color >= 0 && scoreboard.getDisplayObjective(3 + color) != null
     }
 
     override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) != null
