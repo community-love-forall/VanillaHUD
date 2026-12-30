@@ -663,7 +663,13 @@ class ExperienceLevelHud : RotatableHud("vanillahud-experience-level.json", "Exp
     override fun vanillaOriginX(screenWidth: Int, screenHeight: Int) = half(screenWidth) - naturalWidth / 2f
     override fun vanillaOriginY(screenWidth: Int, screenHeight: Int) = screenHeight - 35f
 
+    //? if >=1.21.6 {
     override fun hasLiveData() = experienceShown() && (mc.player?.experienceLevel ?: 0) > 0
+    //?} elif > 1.8.9 {
+    /*// the jump bar takes the level's place along with the bar's
+    override fun hasLiveData() = experienceShown() && mc.player?.let { it.experienceLevel > 0 && it.jumpableVehicle() == null } == true
+    *///?} else
+    //override fun hasLiveData() = experienceShown() && mc.player?.let { it.experienceLevel > 0 && !it.isRidingRideableMob } == true
 
     override val homeAnchorX get() = 0.5f
     override val homeAnchorY get() = 1f
@@ -1798,12 +1804,12 @@ class StatusEffectsHud : VanillaHud("vanillahud-statuseffects.json", "Status Eff
     override val anchorX get() = 1f
     override val anchorY get() = 0f
 
-    override fun hasLiveData() = mc.player?.activeEffects?.isNotEmpty() == true
+    override fun hasLiveData() = mc.player?.activeEffects?.any { it.showIcon() } == true
 
     override fun hasContent() = previewing || mc.player == null || hasLiveData()
 
     fun previewEffects(): Collection<MobEffectInstance> =
-        previewValue("effects", { mc.player?.activeEffects?.toList()?.ifEmpty { null } }, null) ?: DemoData.demoEffects()
+        previewValue("effects", { mc.player?.activeEffects?.filter { it.showIcon() }?.ifEmpty { null } }, null) ?: DemoData.demoEffects()
 
     private class Counts(val beneficial: Int, val harmful: Int)
 
@@ -1929,8 +1935,11 @@ class ClosedCaptionsHud : VanillaHud("vanillahud-closedcaptions.json", "Closed C
     }
 
     // the game keeps every caption it has shown, and audibleSubtitles still holds the examples after a preview
-    override fun hasLiveData() = mc.options.showSubtitles().get() &&
-        hudAccessor?.subtitleOverlay?.subtitles?.any { it.isStillActive } == true
+    override fun hasLiveData(): Boolean {
+        if (!mc.options.showSubtitles().get()) return false
+        val listener = mc.soundManager.listenerTransform.position()
+        return hudAccessor?.subtitleOverlay?.subtitles?.any { it.isStillActive && it.isAudibleFrom(listener) } == true
+    }
     //?} else {
     /*private fun texts(): List<String> = if (OffWorldDemo.active()) SoundFixCaptions.demoTexts() else SoundFixCaptions.texts()
 
@@ -1955,7 +1964,8 @@ class ClosedCaptionsHud : VanillaHud("vanillahud-closedcaptions.json", "Closed C
     }
     *///?}
 
-    override fun hasContent() = previewing || hudAccessor == null || hasLiveData()
+    // only the editor needs to know, and the list of captions keeps growing in game
+    override fun hasContent() = !HudManager.isEditorOpen || previewing || hudAccessor == null || hasLiveData()
 
     private class Size(val width: Float, val height: Float)
 
