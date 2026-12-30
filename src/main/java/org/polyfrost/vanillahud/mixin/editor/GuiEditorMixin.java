@@ -422,6 +422,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 public abstract class GuiEditorMixin {
@@ -452,23 +454,49 @@ public abstract class GuiEditorMixin {
 
     @WrapMethod(method = "render")
     private void vanillahud$forceActionBarAndTitle(float tickDelta, Operation<Void> original) {
-        // a HEAD inject would run inside this wrapper, after the demo fields go in, so hasLiveData would read the demo as live.
-        // starting the frame here caches previewing from the real fields first
         VanillaHud.beginFrame(LegacyDrawContext.INSTANCE);
-        boolean actionBar = Huds.INSTANCE.getActionBar().getPreviewing();
-        boolean previewsTitle = Huds.INSTANCE.getTitle().getPreviewing(), previewsSubtitle = Huds.INSTANCE.getSubtitle().getPreviewing();
-        boolean titles = previewsTitle || previewsSubtitle;
         String message = this.overlayMessage;
         int messageTime = this.overlayMessageCooldown;
         boolean tinted = this.overlayMessageTinted;
         String realTitle = this.title, realSubtitle = this.subtitle;
         int time = this.titleTime, fadeIn = this.titleFadeInTime, stay = this.titleDuration, fadeOut = this.titleFadeOutTime;
-        if (actionBar) {
+        this.vanillahud$demoActionBar = this.vanillahud$demoTitles = false;
+        original.call(tickDelta);
+        if (this.vanillahud$demoActionBar) {
+            this.overlayMessage = message;
+            this.overlayMessageCooldown = messageTime;
+            this.overlayMessageTinted = tinted;
+        }
+        if (this.vanillahud$demoTitles) {
+            this.title = realTitle;
+            this.subtitle = realSubtitle;
+            this.titleTime = time;
+            this.titleFadeInTime = fadeIn;
+            this.titleDuration = stay;
+            this.titleFadeOutTime = fadeOut;
+        }
+    }
+
+    @Unique
+    private boolean vanillahud$demoActionBar;
+    @Unique
+    private boolean vanillahud$demoTitles;
+
+    // OneConfig asks what is showing from its own HEAD inject here, which has to see the real fields, so the demo goes
+    // in after it. vanillahud$forceActionBarAndTitle puts them back
+    @Inject(method = "render", at = @At("HEAD"), order = 2000)
+    private void vanillahud$demoActionBarAndTitle(float tickDelta, CallbackInfo ci) {
+        boolean previewsTitle = Huds.INSTANCE.getTitle().getPreviewing(), previewsSubtitle = Huds.INSTANCE.getSubtitle().getPreviewing();
+        String realTitle = this.title, realSubtitle = this.subtitle;
+        int time = this.titleTime;
+        this.vanillahud$demoActionBar = Huds.INSTANCE.getActionBar().getPreviewing();
+        this.vanillahud$demoTitles = previewsTitle || previewsSubtitle;
+        if (this.vanillahud$demoActionBar) {
             this.overlayMessage = Huds.INSTANCE.getActionBar().previewMessage();
             this.overlayMessageCooldown = 60;
             this.overlayMessageTinted = false;
         }
-        if (titles) {
+        if (this.vanillahud$demoTitles) {
             String liveTitle = time > 0 && realTitle != null ? realTitle : "";
             String liveSubtitle = time > 0 && realSubtitle != null ? realSubtitle : "";
             String previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : liveTitle;
@@ -478,20 +506,6 @@ public abstract class GuiEditorMixin {
             this.titleDuration = 70;
             this.titleFadeOutTime = 20;
             this.titleTime = this.titleFadeOutTime + this.titleDuration;
-        }
-        original.call(tickDelta);
-        if (actionBar) {
-            this.overlayMessage = message;
-            this.overlayMessageCooldown = messageTime;
-            this.overlayMessageTinted = tinted;
-        }
-        if (titles) {
-            this.title = realTitle;
-            this.subtitle = realSubtitle;
-            this.titleTime = time;
-            this.titleFadeInTime = fadeIn;
-            this.titleDuration = stay;
-            this.titleFadeOutTime = fadeOut;
         }
     }
 

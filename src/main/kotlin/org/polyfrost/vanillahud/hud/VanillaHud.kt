@@ -986,7 +986,11 @@ abstract class VanillaHud(
     internal fun measureKey(): Int = HudManager.guiScreenWidth.toInt() * 31 + if (previewing) 1 else 0
 
     override fun update(): Boolean {
-        if (!HudManager.isPreviewing(this) && !hasContent()) return true
+        if (!HudManager.isPreviewing(this) && !hasContent()) {
+            // it is laid out at its natural size meanwhile, so it needs its own again once it has something to show
+            shownSize = -1L
+            return true
+        }
         val size = (boxWidth.toBits().toLong() shl 32) or (boxHeight.toBits().toLong() and 0xFFFFFFFFL)
         if (size != shownSize) {
             shownSize = size

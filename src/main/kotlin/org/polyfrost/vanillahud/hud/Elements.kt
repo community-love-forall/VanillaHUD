@@ -84,7 +84,7 @@ class ActionBarHud : BackdropHud("vanillahud-actionbar.json", "Action Bar", Cate
     override val anchorY get() = 1f
 
     //? if > 1.8.9 {
-    override fun hasLiveData() = hudAccessor?.let { it.overlayMessageString != null && it.overlayMessageTime > 0 } == true
+    override fun hasLiveData() = hudAccessor?.let { !it.overlayMessageString?.string.isNullOrEmpty() && it.overlayMessageTime > 0 } == true
 
     fun previewMessage(): Component =
         previewValue("actionBar", { hudAccessor?.overlayMessageString?.takeIf { hasLiveData() } }, null) ?: Component.literal("Action Bar")
@@ -960,12 +960,11 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         sidebarValid = true
     }
 
-    /** Whether [objective] draws anything, as it does not without a score line or a title which always shows */
+    // 1.8.9 draws the title along with the lines, so it never shows on its own there
     private fun hasLines(objective: Objective): Boolean {
-        if (persistentTitle && scoreboardTitle) return true
         refreshSidebar(objective)
         //? if > 1.8.9 {
-        return sidebarHasRows
+        return sidebarHasRows || persistentTitle && scoreboardTitle
         //?} else
         //return sidebarRows > 0
     }
@@ -1005,38 +1004,46 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     //? if > 1.8.9 {
     override fun hasContent(): Boolean {
         if (previewing) return true
-        val scoreboard = mc.level?.scoreboard ?: return true
-        val player = mc.player ?: return true
-        scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR)?.let { return !HudManager.isEditorOpen || hasLines(it) }
-        // a team can have a sidebar of its own, picked by its color
-        val color = scoreboard.getPlayersTeam(player.scoreboardName)?.color
+        if (mc.level == null || mc.player == null) return true
+        val objective = shownObjective() ?: return false
+        return !HudManager.isEditorOpen || hasLines(objective)
+    }
+
+    // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
+    private fun shownObjective(): Objective? {
+        val scoreboard = mc.level?.scoreboard ?: return null
+        val color = mc.player?.let { scoreboard.getPlayersTeam(it.scoreboardName) }?.color
         //? if >=26.2 {
         val slot = color?.orElse(null)?.displaySlot()
         //?} else
         //val slot = color?.let(DisplaySlot::teamColorToSlot)
-        return slot != null && scoreboard.getDisplayObjective(slot) != null
+        return slot?.let(scoreboard::getDisplayObjective) ?: scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR)
     }
 
-    override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) != null
+    override fun hasLiveData() = shownObjective() != null
 
     fun previewObjective(): Objective? =
-        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR)?.takeIf(::hasLines) }, null)
+        previewValue("scoreboard", { shownObjective()?.takeIf(::hasLines) }, null)
             ?: DemoData.demoScoreboardObjective()
     //?} else {
     /*override fun hasContent(): Boolean {
         if (previewing) return true
-        val scoreboard = mc.level?.scoreboard ?: return true
-        val player = mc.player ?: return true
-        scoreboard.getDisplayObjective(SIDEBAR_SLOT)?.let { return !HudManager.isEditorOpen || hasLines(it) }
-        // a team can have a sidebar of its own, picked by its color
-        val color = scoreboard.getTeamOfMember(player.name)?.color?.id ?: -1
-        return color >= 0 && scoreboard.getDisplayObjective(3 + color) != null
+        if (mc.level == null || mc.player == null) return true
+        val objective = shownObjective() ?: return false
+        return !HudManager.isEditorOpen || hasLines(objective)
     }
 
-    override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) != null
+    // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
+    private fun shownObjective(): Objective? {
+        val scoreboard = mc.level?.scoreboard ?: return null
+        val color = mc.player?.let { scoreboard.getTeamOfMember(it.name) }?.color?.id ?: -1
+        return (if (color >= 0) scoreboard.getDisplayObjective(3 + color) else null) ?: scoreboard.getDisplayObjective(SIDEBAR_SLOT)
+    }
+
+    override fun hasLiveData() = shownObjective() != null
 
     fun previewObjective(): Objective? =
-        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT)?.takeIf(::hasLines) }, null)
+        previewValue("scoreboard", { shownObjective()?.takeIf(::hasLines) }, null)
             ?: DemoData.demoScoreboardObjective()
     *///?}
 
@@ -1319,7 +1326,14 @@ class TabListHud : VanillaHud("vanillahud-tab.json", "Tab List", Category.INFO) 
 
     // the open state only updates partway through vanilla's render, after the transform has already measured,
     // so the held key covers the frame the list opens on
-    override fun shouldShow() = previewing || isRendering() || mc.options.keyPlayerList.isDown
+    override fun shouldShow() = previewing ||
+        (isRendering() || mc.options.keyPlayerList.isDown) && (!HudManager.isEditorOpen || hasLiveData() || hasListObjective())
+
+    // the game leaves the list out when you are alone, unless it has scores to show
+    //? if > 1.8.9 {
+    private fun hasListObjective() = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.LIST) != null
+    //?} else
+    //private fun hasListObjective() = mc.level?.scoreboard?.getDisplayObjective(0) != null
 
     //? if > 1.8.9 {
     override fun hasLiveData() = mc.connection?.listedOnlinePlayers?.let { it.size > 1 || it.isNotEmpty() && !mc.isLocalServer } == true
