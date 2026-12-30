@@ -737,7 +737,7 @@ open class HeldItemTooltipHud : BackdropHud("vanillahud-itemtooltip.json", "Held
     //?} else {
     /*// 1.8.9 leaves selectedItem null rather than holding an empty stack
     override fun hasLiveData() = hudAccessor?.let {
-        mc.player?.isSpectator == false && it.selectedItem != null && (!fadeOut || it.itemSelectedTimer > 0)
+        mc.player?.isSpectator == false && it.selectedItem != null && (!fadeOut || it.itemSelectedTimer > 0) && heldNamesOn()
     } == true
 
     fun previewItem(): ItemStack =
@@ -960,6 +960,16 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         sidebarValid = true
     }
 
+    /** Whether [objective] draws anything, as it does not without a score line or a title which always shows */
+    private fun hasLines(objective: Objective): Boolean {
+        if (persistentTitle && scoreboardTitle) return true
+        refreshSidebar(objective)
+        //? if > 1.8.9 {
+        return sidebarHasRows
+        //?} else
+        //return sidebarRows > 0
+    }
+
     override val naturalWidth get() = 90f
     override val naturalHeight get() = 90f
     override fun Tree.addDependencies() {
@@ -997,7 +1007,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         if (previewing) return true
         val scoreboard = mc.level?.scoreboard ?: return true
         val player = mc.player ?: return true
-        if (scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) != null) return true
+        scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR)?.let { return !HudManager.isEditorOpen || hasLines(it) }
         // a team can have a sidebar of its own, picked by its color
         val color = scoreboard.getPlayersTeam(player.scoreboardName)?.color
         //? if >=26.2 {
@@ -1010,14 +1020,14 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) != null
 
     fun previewObjective(): Objective? =
-        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) }, null)
+        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR)?.takeIf(::hasLines) }, null)
             ?: DemoData.demoScoreboardObjective()
     //?} else {
     /*override fun hasContent(): Boolean {
         if (previewing) return true
         val scoreboard = mc.level?.scoreboard ?: return true
         val player = mc.player ?: return true
-        if (scoreboard.getDisplayObjective(SIDEBAR_SLOT) != null) return true
+        scoreboard.getDisplayObjective(SIDEBAR_SLOT)?.let { return !HudManager.isEditorOpen || hasLines(it) }
         // a team can have a sidebar of its own, picked by its color
         val color = scoreboard.getTeamOfMember(player.name)?.color?.id ?: -1
         return color >= 0 && scoreboard.getDisplayObjective(3 + color) != null
@@ -1026,7 +1036,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     override fun hasLiveData() = mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) != null
 
     fun previewObjective(): Objective? =
-        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) }, null)
+        previewValue("scoreboard", { mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT)?.takeIf(::hasLines) }, null)
             ?: DemoData.demoScoreboardObjective()
     *///?}
 
@@ -1806,7 +1816,9 @@ class StatusEffectsHud : VanillaHud("vanillahud-statuseffects.json", "Status Eff
 
     override fun hasLiveData() = mc.player?.activeEffects?.any { it.showIcon() } == true
 
-    override fun hasContent() = previewing || mc.player == null || hasLiveData()
+    // in game an effect without an icon draws nothing either way, so only the editor looks at each of them
+    override fun hasContent() = previewing || mc.player == null ||
+        if (HudManager.isEditorOpen) hasLiveData() else mc.player?.activeEffects?.isNotEmpty() == true
 
     fun previewEffects(): Collection<MobEffectInstance> =
         previewValue("effects", { mc.player?.activeEffects?.filter { it.showIcon() }?.ifEmpty { null } }, null) ?: DemoData.demoEffects()
