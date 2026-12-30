@@ -67,19 +67,15 @@ public abstract class GuiEditorMixin {
     private int titleFadeOutTime;
 
     @Unique
-    private static boolean vanillahud$editing() {
-        return VanillaHud.previewing();
-    }
-
-    @Unique
-    private static <T> T vanillahud$held(String key, T live, boolean valid, T demo) {
-        T value = HudPreview.previewValue(Huds.INSTANCE.getHealth(), key, () -> valid ? live : null, demo);
+    private static <T> T vanillahud$held(VanillaHud hud, String key, T live, boolean valid, T demo) {
+        T value = HudPreview.previewValue(hud, key, () -> valid ? live : null, demo);
         return value != null ? value : live;
     }
 
     @Unique
     private static boolean vanillahud$statusBars() {
-        return vanillahud$editing();
+        return Huds.INSTANCE.getHealth().getPreviewing() || Huds.INSTANCE.getArmor().getPreviewing() ||
+            Huds.INSTANCE.getHunger().getPreviewing() || Huds.INSTANCE.getAir().getPreviewing();
     }
 
     @ModifyExpressionValue(
@@ -90,49 +86,49 @@ public abstract class GuiEditorMixin {
             //?}
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getArmorValue()I"))
     private static int vanillahud$forceArmor(int original) {
-        return vanillahud$editing() ? vanillahud$held("armor", original, original > 0, 20) : original;
+        return Huds.INSTANCE.getArmor().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getArmor(), "armor", original, original > 0, 20) : original;
     }
 
     //~ if >=26 'renderPlayerHealth' -> 'extractPlayerHealth'
     @ModifyExpressionValue(method = "extractPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getHealth()F"))
     private float vanillahud$forceHealth(float original) {
-        return vanillahud$editing() ? vanillahud$held("health", original, original > 0, 20F) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "health", original, original > 0, 20F) : original;
     }
 
     //~ if >=26 'renderPlayerHealth' -> 'extractPlayerHealth'
     @ModifyExpressionValue(method = "extractPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
     private double vanillahud$forceMaxHealth(double original) {
-        return vanillahud$editing() ? vanillahud$held("maxHealth", original, original > 0, 20.0) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "maxHealth", original, original > 0, 20.0) : original;
     }
 
     //~ if >=26 'renderPlayerHealth' -> 'extractPlayerHealth'
     @ModifyExpressionValue(method = "extractPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getAbsorptionAmount()F"))
     private float vanillahud$forceAbsorption(float original) {
-        return vanillahud$editing() ? vanillahud$held("absorption", original, true, 0F) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "absorption", original, true, 0F) : original;
     }
 
     //~ if >=26 'renderPlayerHealth' -> 'extractPlayerHealth'
     @ModifyExpressionValue(method = "extractPlayerHealth", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;hasEffect(Lnet/minecraft/core/Holder;)Z"))
     private boolean vanillahud$forceNoRegeneration(boolean original) {
-        return !vanillahud$editing() && original;
+        return !Huds.INSTANCE.getHealth().getPreviewing() && original;
     }
 
     //~ if >=26 'renderFood' -> 'extractFood'
     @ModifyExpressionValue(method = "extractFood", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;getFoodLevel()I"))
     private int vanillahud$forceFood(int original) {
-        return vanillahud$editing() ? vanillahud$held("food", original, original > 0, 20) : original;
+        return Huds.INSTANCE.getHunger().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHunger(), "food", original, original > 0, 20) : original;
     }
 
     //~ if >=26 'renderFood' -> 'extractFood'
     @ModifyExpressionValue(method = "extractFood", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;getSaturationLevel()F"))
     private float vanillahud$forceSaturation(float original) {
-        return vanillahud$editing() ? vanillahud$held("saturation", original, true, 5F) : original;
+        return Huds.INSTANCE.getHunger().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHunger(), "saturation", original, true, 5F) : original;
     }
 
     //~ if >=26 'renderFood' -> 'extractFood'
     @ModifyExpressionValue(method = "extractFood", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;hasEffect(Lnet/minecraft/core/Holder;)Z"))
     private boolean vanillahud$forceNoHunger(boolean original) {
-        return !vanillahud$editing() && original;
+        return !Huds.INSTANCE.getHunger().getPreviewing() && original;
     }
 
     //~ if >=26 'renderItemHotbar' -> 'extractItemHotbar'
@@ -205,14 +201,16 @@ public abstract class GuiEditorMixin {
             //?}
     )
     private void vanillahud$forceTitle(GuiGraphicsExtractor graphics/*? if <26.4 {*//*, DeltaTracker delta *//*?}*/, Operation<Void> original) {
-        if (!Huds.INSTANCE.getTitle().getPreviewing()) {
+        boolean previewsTitle = Huds.INSTANCE.getTitle().getPreviewing(), previewsSubtitle = Huds.INSTANCE.getSubtitle().getPreviewing();
+        if (!previewsTitle && !previewsSubtitle) {
             original.call(graphics/*? if <26.4 {*//*, delta *//*?}*/);
             return;
         }
         Component realTitle = title, realSubtitle = subtitle;
         int time = titleTime, fadeIn = titleFadeInTime, stay = titleStayTime, fadeOut = titleFadeOutTime;
-        Component previewTitle = Huds.INSTANCE.getTitle().previewText();
-        subtitle = Huds.INSTANCE.getSubtitle().previewText();
+        // the subtitle only draws along with a title, which an empty one stands in for
+        Component previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : Component.empty();
+        subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : Component.empty();
         title = previewTitle;
         titleFadeInTime = 10;
         titleStayTime = 70;
@@ -285,33 +283,33 @@ public abstract class GuiEditorMixin {
             //?}
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getAirSupply()I"))
     private int vanillahud$forceAir(int original) {
-        return vanillahud$editing() ? vanillahud$held("air", original, original > 0 && original < 300, 299) : original;
+        return Huds.INSTANCE.getAir().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getAir(), "air", original, original > 0 && original < 300, 299) : original;
     }
 
     //? if <=1.21.5 {
     /*@ModifyExpressionValue(method = "renderExperienceLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;isExperienceBarVisible()Z"))
     private boolean vanillahud$forceXpLevelVisible(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getExperienceLevel().getPreviewing() || original;
     }
 
     @ModifyExpressionValue(method = "renderExperienceLevel", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;experienceLevel:I", opcode = Opcodes.GETFIELD))
     private int vanillahud$forceXpLevel(int original) {
-        return vanillahud$editing() ? vanillahud$held("xpLevel", original, original > 0, 30) : original;
+        return Huds.INSTANCE.getExperienceLevel().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getExperienceLevel(), "xpLevel", original, original > 0, 30) : original;
     }
 
     @ModifyExpressionValue(method = "renderHotbarAndDecorations", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;jumpableVehicle()Lnet/minecraft/world/entity/PlayerRideableJumping;"))
     private @Nullable PlayerRideableJumping vanillahud$forceNoJumpBar(@Nullable PlayerRideableJumping original) {
-        return vanillahud$editing() ? null : original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() ? null : original;
     }
 
     @ModifyExpressionValue(method = "renderExperienceBar", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;experienceProgress:F", opcode = Opcodes.GETFIELD))
     private float vanillahud$forceXpProgress(float original) {
-        return vanillahud$editing() ? vanillahud$held("xpProgress", original, original > 0, 0.5F) : original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getExperienceBar(), "xpProgress", original, original > 0, 0.5F) : original;
     }
     *///?} else {
     @ModifyExpressionValue(method = "nextContextualInfoState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;jumpableVehicle()Lnet/minecraft/world/entity/PlayerRideableJumping;"))
     private @Nullable PlayerRideableJumping vanillahud$forceNoJumpBar(@Nullable PlayerRideableJumping original) {
-        return vanillahud$editing() ? null : original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() ? null : original;
     }
 
     @ModifyExpressionValue(
@@ -322,7 +320,7 @@ public abstract class GuiEditorMixin {
             //?}
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;hasExperience()Z"))
     private boolean vanillahud$forceXpHasExperience(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getExperienceLevel().getPreviewing() || original;
     }
 
     @ModifyExpressionValue(
@@ -333,19 +331,19 @@ public abstract class GuiEditorMixin {
             //?}
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;experienceLevel:I", opcode = Opcodes.GETFIELD))
     private int vanillahud$forceXpLevel(int original) {
-        return vanillahud$editing() ? vanillahud$held("xpLevel", original, original > 0, 30) : original;
+        return Huds.INSTANCE.getExperienceLevel().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getExperienceLevel(), "xpLevel", original, original > 0, 30) : original;
     }
     //?}
 
     //? if <=1.21.5 {
     /*@ModifyExpressionValue(method = "renderHotbarAndDecorations", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;isExperienceBarVisible()Z"))
     private boolean vanillahud$forceXpBar(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() || original;
     }
     *///?} else {
     @ModifyExpressionValue(method = "nextContextualInfoState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;hasExperience()Z"))
     private boolean vanillahud$forceXpBar(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() || original;
     }
     //?}
 
@@ -382,7 +380,7 @@ public abstract class GuiEditorMixin {
             //?}
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/scores/Scoreboard;getDisplayObjective(Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;", ordinal = 1))
     private @Nullable Objective vanillahud$forceScoreboard(@Nullable Objective original) {
-        return vanillahud$editing() ? Huds.INSTANCE.getScoreboard().previewObjective() : original;
+        return Huds.INSTANCE.getScoreboard().getPreviewing() ? Huds.INSTANCE.getScoreboard().previewObjective() : original;
     }
 
     @ModifyExpressionValue(
@@ -394,7 +392,7 @@ public abstract class GuiEditorMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getActiveEffects()Ljava/util/Collection;")
     )
     private Collection<MobEffectInstance> vanillahud$forceEffects(Collection<MobEffectInstance> original) {
-        if (vanillahud$editing()) return Huds.INSTANCE.getStatusEffects().previewEffects();
+        if (Huds.INSTANCE.getStatusEffects().getPreviewing()) return Huds.INSTANCE.getStatusEffects().previewEffects();
         return original;
     }
 }
@@ -439,19 +437,15 @@ public abstract class GuiEditorMixin {
     @Shadow private int titleFadeOutTime;
 
     @Unique
-    private static boolean vanillahud$editing() {
-        return VanillaHud.previewing();
-    }
-
-    @Unique
-    private static <T> T vanillahud$held(String key, T live, boolean valid, T demo) {
-        T value = HudPreview.previewValue(Huds.INSTANCE.getHealth(), key, () -> valid ? live : null, demo);
+    private static <T> T vanillahud$held(VanillaHud hud, String key, T live, boolean valid, T demo) {
+        T value = HudPreview.previewValue(hud, key, () -> valid ? live : null, demo);
         return value != null ? value : live;
     }
 
     @Unique
     private static boolean vanillahud$statusBars() {
-        return vanillahud$editing();
+        return Huds.INSTANCE.getHealth().getPreviewing() || Huds.INSTANCE.getArmor().getPreviewing() ||
+            Huds.INSTANCE.getHunger().getPreviewing() || Huds.INSTANCE.getAir().getPreviewing();
     }
 
     @WrapMethod(method = "render")
@@ -460,7 +454,8 @@ public abstract class GuiEditorMixin {
         // starting the frame here caches previewing from the real fields first
         VanillaHud.beginFrame(LegacyDrawContext.INSTANCE);
         boolean actionBar = Huds.INSTANCE.getActionBar().getPreviewing();
-        boolean titles = Huds.INSTANCE.getTitle().getPreviewing();
+        boolean previewsTitle = Huds.INSTANCE.getTitle().getPreviewing(), previewsSubtitle = Huds.INSTANCE.getSubtitle().getPreviewing();
+        boolean titles = previewsTitle || previewsSubtitle;
         String message = this.overlayMessage;
         int messageTime = this.overlayMessageCooldown;
         boolean tinted = this.overlayMessageTinted;
@@ -472,8 +467,8 @@ public abstract class GuiEditorMixin {
             this.overlayMessageTinted = false;
         }
         if (titles) {
-            String previewTitle = Huds.INSTANCE.getTitle().previewText();
-            this.subtitle = Huds.INSTANCE.getSubtitle().previewText();
+            String previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : "";
+            this.subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : "";
             this.title = previewTitle;
             this.titleFadeInTime = 10;
             this.titleDuration = 70;
@@ -549,67 +544,67 @@ public abstract class GuiEditorMixin {
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;hasExperience()Z"))
     private boolean vanillahud$forceXpBar(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() || original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;getArmorProtection()I"))
     private int vanillahud$forceArmor(int original) {
-        return vanillahud$editing() ? vanillahud$held("armor", original, original > 0, 20) : original;
+        return Huds.INSTANCE.getArmor().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getArmor(), "armor", original, original > 0, 20) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;getHealth()F"))
     private float vanillahud$forceHealth(float original) {
-        return vanillahud$editing() ? vanillahud$held("health", original, original > 0, 20F) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "health", original, original > 0, 20F) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/living/attribute/EntityAttributeInstance;get()D"))
     private double vanillahud$forceMaxHealth(double original) {
-        return vanillahud$editing() ? vanillahud$held("maxHealth", original, original > 0, 20.0) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "maxHealth", original, original > 0, 20.0) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;getAbsorptionAmount()F"))
     private float vanillahud$forceAbsorption(float original) {
-        return vanillahud$editing() ? vanillahud$held("absorption", original, true, 0F) : original;
+        return Huds.INSTANCE.getHealth().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHealth(), "absorption", original, true, 0F) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;hasStatusEffect(Lnet/minecraft/entity/living/effect/StatusEffect;)Z"))
     private boolean vanillahud$forceNoEffects(boolean original) {
-        return !vanillahud$editing() && original;
+        return !Huds.INSTANCE.getHealth().getPreviewing() && original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/food/FoodData;getFoodLevel()I"))
     private int vanillahud$forceFood(int original) {
-        return vanillahud$editing() ? vanillahud$held("food", original, original > 0, 20) : original;
+        return Huds.INSTANCE.getHunger().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHunger(), "food", original, original > 0, 20) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/food/FoodData;getLastFoodLevel()I"))
     private int vanillahud$forceLastFood(int original) {
-        return vanillahud$editing() ? vanillahud$held("lastFood", original, original > 0, 20) : original;
+        return Huds.INSTANCE.getHunger().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHunger(), "lastFood", original, original > 0, 20) : original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/food/FoodData;getSaturationLevel()F"))
     private float vanillahud$forceSaturation(float original) {
-        return vanillahud$editing() ? vanillahud$held("saturation", original, true, 5F) : original;
+        return Huds.INSTANCE.getHunger().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getHunger(), "saturation", original, true, 5F) : original;
     }
 
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;isRidingRideableMob()Z"))
     private boolean vanillahud$forceNoJumpBar(boolean original) {
-        return !vanillahud$editing() && original;
+        return !Huds.INSTANCE.getExperienceBar().getPreviewing() && original;
     }
 
     @ModifyExpressionValue(method = "renderXpBar", at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/player/LocalPlayer;xpProgress:F", opcode = Opcodes.GETFIELD))
     private float vanillahud$forceXpProgress(float original) {
-        return vanillahud$editing() ? vanillahud$held("xpProgress", original, original > 0, 0.5F) : original;
+        return Huds.INSTANCE.getExperienceBar().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getExperienceBar(), "xpProgress", original, original > 0, 0.5F) : original;
     }
 
     @ModifyExpressionValue(method = "renderItemSlot", at = @At(value = "FIELD",
@@ -621,20 +616,20 @@ public abstract class GuiEditorMixin {
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;isSubmergedIn(Lnet/minecraft/block/material/Material;)Z"))
     private boolean vanillahud$forceAirVisible(boolean original) {
-        return vanillahud$editing() || original;
+        return Huds.INSTANCE.getAir().getPreviewing() || original;
     }
 
     @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;getBreath()I"))
     private int vanillahud$forceAir(int original) {
-        return vanillahud$editing() ? vanillahud$held("air", original, original > 0 && original < 300, 299) : original;
+        return Huds.INSTANCE.getAir().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getAir(), "air", original, original > 0 && original < 300, 299) : original;
     }
 
     // both reads gate the level text, so neither carries an ordinal on purpose
     @ModifyExpressionValue(method = "renderXpBar", at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/player/LocalPlayer;experienceLevel:I", opcode = Opcodes.GETFIELD))
     private int vanillahud$forceXpLevel(int original) {
-        return vanillahud$editing() ? vanillahud$held("xpLevel", original, original > 0, 30) : original;
+        return Huds.INSTANCE.getExperienceLevel().getPreviewing() ? vanillahud$held(Huds.INSTANCE.getExperienceLevel(), "xpLevel", original, original > 0, 30) : original;
     }
 
     // the tab list is hidden unless the key is held, and hidden again on a single player
@@ -656,14 +651,14 @@ public abstract class GuiEditorMixin {
             target = "Lnet/minecraft/world/scores/Scoreboard;getDisplayObjective(I)Lnet/minecraft/world/scores/Objective;",
             ordinal = 1))
     private @Nullable Objective vanillahud$forceScoreboard(@Nullable Objective original) {
-        return vanillahud$editing() ? Huds.INSTANCE.getScoreboard().previewObjective() : original;
+        return Huds.INSTANCE.getScoreboard().getPreviewing() ? Huds.INSTANCE.getScoreboard().previewObjective() : original;
     }
 
     // the one 1.8.9 boss bar is static state the server owns and the method decrements its
     // timer, so the preview swaps the values in around the call instead of writing over them
     @WrapMethod(method = "renderBossBars")
     private void vanillahud$forceBossBar(Operation<Void> original) {
-        if (!vanillahud$editing()) {
+        if (!Huds.INSTANCE.getBossBar().getPreviewing()) {
             original.call();
             return;
         }
@@ -672,7 +667,7 @@ public abstract class GuiEditorMixin {
         float health = BossBar.health;
         BossBar.name = Huds.INSTANCE.getBossBar().previewBossName();
         BossBar.timer = 100;
-        BossBar.health = vanillahud$held("bossHealth", health, name != null && !name.isEmpty() && timer > 0, 0.67F);
+        BossBar.health = vanillahud$held(Huds.INSTANCE.getBossBar(), "bossHealth", health, name != null && !name.isEmpty() && timer > 0, 0.67F);
         try {
             original.call();
         } finally {

@@ -1946,6 +1946,8 @@ class ClosedCaptionsHud : VanillaHud("vanillahud-closedcaptions.json", "Closed C
     }
     *///?}
 
+    override fun hasContent() = previewing || hudAccessor == null || hasLiveData()
+
     private class Size(val width: Float, val height: Float)
 
     private fun size(): Size? = measureOnce({ textsKey() }) { measureSize() }
