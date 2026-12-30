@@ -690,7 +690,7 @@ abstract class VanillaHud(
         if (HudManager.isEditorOpen && !editing && !hasContent()) return false
         if (HudManager.isDebugScreenVisible && !showInF3) return false
         if (HudManager.isTabListVisible && !showInTab) return false
-        if (!HudManager.overrideShowInScreens && !editing) {
+        if (!HudManager.overrideShowInScreens && !editing && !HudManager.isEditorOpen) {
             if (HudManager.isChatScreenOpen) {
                 if (!showInChat) return false
             } else if (HudManager.isGuiScreenOpen && !showInScreens) return false
