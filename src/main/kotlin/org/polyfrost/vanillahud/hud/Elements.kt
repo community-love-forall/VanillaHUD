@@ -84,7 +84,10 @@ class ActionBarHud : BackdropHud("vanillahud-actionbar.json", "Action Bar", Cate
     override val anchorY get() = 1f
 
     //? if > 1.8.9 {
-    override fun hasLiveData() = hudAccessor?.let { !it.overlayMessageString?.string.isNullOrEmpty() && it.overlayMessageTime > 0 } == true
+    override fun hasLiveData() = hudAccessor?.let { it.overlayMessageString != null && it.overlayMessageTime > 0 } == true && (!HudManager.isEditorOpen || hasText())
+
+    // a server clears the bar with an empty message, which only the editor needs to tell apart
+    private fun hasText() = hudAccessor?.overlayMessageString?.string?.isNotEmpty() == true
 
     fun previewMessage(): Component =
         previewValue("actionBar", { hudAccessor?.overlayMessageString?.takeIf { hasLiveData() } }, null) ?: Component.literal("Action Bar")
@@ -1005,6 +1008,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
+        if (!HudManager.isEditorOpen && mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) != null) return true
         val objective = shownObjective() ?: return false
         return !HudManager.isEditorOpen || hasLines(objective)
     }
@@ -1029,6 +1033,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     /*override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
+        if (!HudManager.isEditorOpen && mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) != null) return true
         val objective = shownObjective() ?: return false
         return !HudManager.isEditorOpen || hasLines(objective)
     }
