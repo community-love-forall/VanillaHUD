@@ -1920,8 +1920,9 @@ class ClosedCaptionsHud : VanillaHud("vanillahud-closedcaptions.json", "Closed C
         return mix(h, subtitles.size)
     }
 
+    // the game keeps every caption it has shown, and audibleSubtitles still holds the examples after a preview
     override fun hasLiveData() = mc.options.showSubtitles().get() &&
-        hudAccessor?.subtitleOverlay?.subtitles?.isNotEmpty() == true
+        hudAccessor?.subtitleOverlay?.subtitles?.any { it.isStillActive } == true
     //?} else {
     /*private fun texts(): List<String> = if (OffWorldDemo.active()) SoundFixCaptions.demoTexts() else SoundFixCaptions.texts()
 

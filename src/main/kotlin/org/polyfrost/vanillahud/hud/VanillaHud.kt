@@ -686,6 +686,8 @@ abstract class VanillaHud(
         val editing = HudManager.isPreviewing(this)
         if (!editing && VanillaHudApi.isDrawnAsVanilla(hudId)) return true
         if (!editing && layoutStyle.hidden) return false
+        // previewing one status bar makes the game draw all of them
+        if (HudManager.isEditorOpen && !editing && !hasContent()) return false
         if (HudManager.isDebugScreenVisible && !showInF3) return false
         if (HudManager.isTabListVisible && !showInTab) return false
         if (!HudManager.overrideShowInScreens && !editing) {
