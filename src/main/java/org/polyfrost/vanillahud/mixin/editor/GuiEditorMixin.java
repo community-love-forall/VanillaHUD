@@ -209,8 +209,10 @@ public abstract class GuiEditorMixin {
         Component realTitle = title, realSubtitle = subtitle;
         int time = titleTime, fadeIn = titleFadeInTime, stay = titleStayTime, fadeOut = titleFadeOutTime;
         // the subtitle only draws along with a title, which an empty one stands in for
-        Component previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : Component.empty();
-        subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : Component.empty();
+        Component liveTitle = time > 0 && realTitle != null ? realTitle : Component.empty();
+        Component liveSubtitle = time > 0 && realSubtitle != null ? realSubtitle : Component.empty();
+        Component previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : liveTitle;
+        subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : liveSubtitle;
         title = previewTitle;
         titleFadeInTime = 10;
         titleStayTime = 70;
@@ -467,8 +469,10 @@ public abstract class GuiEditorMixin {
             this.overlayMessageTinted = false;
         }
         if (titles) {
-            String previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : "";
-            this.subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : "";
+            String liveTitle = time > 0 && realTitle != null ? realTitle : "";
+            String liveSubtitle = time > 0 && realSubtitle != null ? realSubtitle : "";
+            String previewTitle = previewsTitle ? Huds.INSTANCE.getTitle().previewText() : liveTitle;
+            this.subtitle = previewsSubtitle ? Huds.INSTANCE.getSubtitle().previewText() : liveSubtitle;
             this.title = previewTitle;
             this.titleFadeInTime = 10;
             this.titleDuration = 70;
