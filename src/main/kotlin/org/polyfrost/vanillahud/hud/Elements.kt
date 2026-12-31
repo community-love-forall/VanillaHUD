@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.scores.Objective
 import net.minecraft.world.scores.PlayerTeam
+import net.minecraft.world.scores.Scoreboard
 import net.minecraft.client.gui.components.PlayerTabOverlay
 //? if > 1.8.9 {
 import net.minecraft.client.gui.components.LerpingBossEvent
@@ -955,6 +956,11 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
         sidebarValid = true
     }
 
+    private var shown: Objective? = null
+    private var shownScoreboard: Scoreboard? = null
+    private var shownRevision = -1
+    private var shownFor: String? = null
+
     // 1.8.9 draws the title along with the lines, so it never shows on its own there
     private fun hasLines(objective: Objective): Boolean {
         refreshSidebar(objective)
@@ -1000,24 +1006,32 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
-        if (HudManager.isEditorOpen) return shownObjective()?.let(::hasLines) == true
-        return normalObjective() != null || teamObjective() != null
+        val objective = shownObjective() ?: return false
+        return !HudManager.isEditorOpen || hasLines(objective)
     }
 
     // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
-    private fun shownObjective(): Objective? = teamObjective() ?: normalObjective()
-
-    private fun teamObjective(): Objective? {
+    private fun shownObjective(): Objective? {
         val scoreboard = mc.level?.scoreboard ?: return null
-        val color = mc.player?.let { scoreboard.getPlayersTeam(it.scoreboardName) }?.color
+        val name = mc.player?.scoreboardName
+        val revision = HudInternals.scoreboardRevision
+        if (scoreboard !== shownScoreboard || revision != shownRevision || name != shownFor) {
+            shown = name?.let { teamObjective(scoreboard, it) } ?: scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR)
+            shownScoreboard = scoreboard
+            shownRevision = revision
+            shownFor = name
+        }
+        return shown
+    }
+
+    private fun teamObjective(scoreboard: Scoreboard, name: String): Objective? {
+        val color = scoreboard.getPlayersTeam(name)?.color
         //? if >=26.2 {
         val slot = color?.orElse(null)?.displaySlot()
         //?} else
         //val slot = color?.let(DisplaySlot::teamColorToSlot)
         return slot?.let(scoreboard::getDisplayObjective)
     }
-
-    private fun normalObjective(): Objective? = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR)
 
     override fun hasLiveData() = shownObjective() != null
 
@@ -1028,20 +1042,28 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     /*override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
-        if (HudManager.isEditorOpen) return shownObjective()?.let(::hasLines) == true
-        return normalObjective() != null || teamObjective() != null
+        val objective = shownObjective() ?: return false
+        return !HudManager.isEditorOpen || hasLines(objective)
     }
 
     // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
-    private fun shownObjective(): Objective? = teamObjective() ?: normalObjective()
-
-    private fun teamObjective(): Objective? {
+    private fun shownObjective(): Objective? {
         val scoreboard = mc.level?.scoreboard ?: return null
-        val color = mc.player?.let { scoreboard.getTeamOfMember(it.name) }?.color?.id ?: -1
-        return if (color >= 0) scoreboard.getDisplayObjective(3 + color) else null
+        val name = mc.player?.name
+        val revision = HudInternals.scoreboardRevision
+        if (scoreboard !== shownScoreboard || revision != shownRevision || name != shownFor) {
+            shown = name?.let { teamObjective(scoreboard, it) } ?: scoreboard.getDisplayObjective(SIDEBAR_SLOT)
+            shownScoreboard = scoreboard
+            shownRevision = revision
+            shownFor = name
+        }
+        return shown
     }
 
-    private fun normalObjective(): Objective? = mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT)
+    private fun teamObjective(scoreboard: Scoreboard, name: String): Objective? {
+        val color = scoreboard.getTeamOfMember(name)?.color?.id ?: -1
+        return if (color >= 0) scoreboard.getDisplayObjective(3 + color) else null
+    }
 
     override fun hasLiveData() = shownObjective() != null
 
