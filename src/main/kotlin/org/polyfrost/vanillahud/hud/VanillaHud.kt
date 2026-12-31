@@ -679,15 +679,17 @@ abstract class VanillaHud(
 
     val previewing: Boolean get() = previewing() && HudManager.isPreviewing(this)
 
-    val isDrawnAsVanilla: Boolean get() = !HudManager.isPreviewing(this) && VanillaHudApi.isDrawnAsVanilla(hudId)
+    // the editor places what it draws, so there it keeps VanillaHUD's look
+    val isDrawnAsVanilla: Boolean
+        get() = !HudManager.isEditorOpen && !HudManager.isPreviewing(this) && VanillaHudApi.isDrawnAsVanilla(hudId)
 
     fun shouldDraw(): Boolean {
+        // previewing one status bar makes the game draw all of them, and it draws text in a custom font by itself
+        if (HudManager.isEditorOpen && !HudManager.isSamplingVanilla && !HudManager.shouldDraw(this)) return false
         if (HudManager.isEditorOpen && mc.level == null) return true
         val editing = HudManager.isPreviewing(this)
-        if (!editing && VanillaHudApi.isDrawnAsVanilla(hudId)) return true
+        if (isDrawnAsVanilla) return true
         if (!editing && layoutStyle.hidden) return false
-        // previewing one status bar makes the game draw all of them
-        if (HudManager.isEditorOpen && !editing && !hasContent()) return false
         if (HudManager.isDebugScreenVisible && !showInF3) return false
         if (HudManager.isTabListVisible && !showInTab) return false
         if (!HudManager.overrideShowInScreens && !editing && !HudManager.isEditorOpen) {
