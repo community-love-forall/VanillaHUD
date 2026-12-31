@@ -75,7 +75,7 @@ public abstract class GuiEditorMixin {
     @Unique
     private static boolean vanillahud$statusBars() {
         return Huds.INSTANCE.getHealth().getPreviewing() || Huds.INSTANCE.getArmor().getPreviewing() ||
-            Huds.INSTANCE.getHunger().getPreviewing() || Huds.INSTANCE.getAir().getPreviewing();
+                Huds.INSTANCE.getHunger().getPreviewing() || Huds.INSTANCE.getAir().getPreviewing();
     }
 
     @ModifyExpressionValue(
