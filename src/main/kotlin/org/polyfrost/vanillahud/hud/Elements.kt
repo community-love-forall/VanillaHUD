@@ -1000,21 +1000,24 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
-        if (!HudManager.isEditorOpen && mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR) != null) return true
-        val objective = shownObjective() ?: return false
-        return !HudManager.isEditorOpen || hasLines(objective)
+        if (HudManager.isEditorOpen) return shownObjective()?.let(::hasLines) == true
+        return normalObjective() != null || teamObjective() != null
     }
 
     // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
-    private fun shownObjective(): Objective? {
+    private fun shownObjective(): Objective? = teamObjective() ?: normalObjective()
+
+    private fun teamObjective(): Objective? {
         val scoreboard = mc.level?.scoreboard ?: return null
         val color = mc.player?.let { scoreboard.getPlayersTeam(it.scoreboardName) }?.color
         //? if >=26.2 {
         val slot = color?.orElse(null)?.displaySlot()
         //?} else
         //val slot = color?.let(DisplaySlot::teamColorToSlot)
-        return slot?.let(scoreboard::getDisplayObjective) ?: scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR)
+        return slot?.let(scoreboard::getDisplayObjective)
     }
+
+    private fun normalObjective(): Objective? = mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR)
 
     override fun hasLiveData() = shownObjective() != null
 
@@ -1025,17 +1028,20 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     /*override fun hasContent(): Boolean {
         if (previewing) return true
         if (mc.level == null || mc.player == null) return true
-        if (!HudManager.isEditorOpen && mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT) != null) return true
-        val objective = shownObjective() ?: return false
-        return !HudManager.isEditorOpen || hasLines(objective)
+        if (HudManager.isEditorOpen) return shownObjective()?.let(::hasLines) == true
+        return normalObjective() != null || teamObjective() != null
     }
 
     // a team can have a sidebar of its own, picked by its color, which the game draws instead of the normal one
-    private fun shownObjective(): Objective? {
+    private fun shownObjective(): Objective? = teamObjective() ?: normalObjective()
+
+    private fun teamObjective(): Objective? {
         val scoreboard = mc.level?.scoreboard ?: return null
         val color = mc.player?.let { scoreboard.getTeamOfMember(it.name) }?.color?.id ?: -1
-        return (if (color >= 0) scoreboard.getDisplayObjective(3 + color) else null) ?: scoreboard.getDisplayObjective(SIDEBAR_SLOT)
+        return if (color >= 0) scoreboard.getDisplayObjective(3 + color) else null
     }
+
+    private fun normalObjective(): Objective? = mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT)
 
     override fun hasLiveData() = shownObjective() != null
 
@@ -1048,10 +1054,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
 
     private fun size(): Size? = measureOnce({
         var h = HudInternals.scoreboardRevision.toLong()
-        //? if > 1.8.9 {
-        h = mix(h, mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR))
-        //?} else
-        //h = mix(h, mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT))
+        h = mix(h, shownObjective())
         h = mix(h, scoreboardPoints)
         h = mix(h, hideRepeatingScores)
         h = mix(h, scoreboardTitle)
@@ -1060,8 +1063,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
 
     //? if > 1.8.9 {
     private fun measureSize(): Size? {
-        val objective = (if (previewing) previewObjective()
-        else mc.level?.scoreboard?.getDisplayObjective(DisplaySlot.SIDEBAR)) ?: return null
+        val objective = (if (previewing) previewObjective() else shownObjective()) ?: return null
         val font = mc.font
         val scoreboard = objective.scoreboard
         val scores = scoreboard.listPlayerScores(objective)
@@ -1088,8 +1090,7 @@ class ScoreboardHud : VanillaHud("vanillahud-scoreboard.json", "Scoreboard", Cat
     }
     //?} else {
     /*private fun measureSize(): Size? {
-        val objective = (if (previewing) previewObjective()
-        else mc.level?.scoreboard?.getDisplayObjective(SIDEBAR_SLOT)) ?: return null
+        val objective = (if (previewing) previewObjective() else shownObjective()) ?: return null
         val font = mc.font
         val scoreboard = objective.scoreboard
         val scores = scoreboard.getScores(objective)
